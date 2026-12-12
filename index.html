@@ -117,6 +117,12 @@ async function openFile(f){
   $('#pn').disabled=false;$('#pgin').max=pdf.numPages;
   page=Math.min(data.last||1,pdf.numPages);render();
 }
+function fitSpans(items,divs,sc){
+  if(items.length!==divs.length)return;
+  divs.forEach(d=>{if(!/rotate/.test(d.style.transform))d.style.transform=''});
+  const w=divs.map(d=>/rotate/.test(d.style.transform)?0:d.getBoundingClientRect().width);
+  divs.forEach((d,i)=>{const it=items[i];if(it&&it.str&&w[i]>0)d.style.transform='scaleX('+(it.width*sc/w[i])+')'});
+}
 async function render(){
   const t=++tok;hideTb();
   const p=await pdf.getPage(page);const vp=p.getViewport({scale});
@@ -126,7 +132,11 @@ async function render(){
   await p.render({canvasContext:cv.getContext('2d'),viewport:vp,transform:[dpr,0,0,dpr,0,0]}).promise;
   if(t!==tok)return;
   const tl=$('#tl');tl.textContent='';
-  try{await pdfjsLib.renderTextLayer({textContentSource:await p.getTextContent(),container:tl,viewport:vp,textDivs:[]}).promise}catch(e){}
+  try{
+    const tc=await p.getTextContent(),divs=[];
+    await pdfjsLib.renderTextLayer({textContentSource:tc,container:tl,viewport:vp,textDivs:divs}).promise;
+    fitSpans(tc.items.filter(i=>i.str!==undefined),divs,vp.scale);
+  }catch(e){}
   $('#pgin').value=page;$('#pgn').textContent=' / '+pdf.numPages;
   $('#pn').value=data.pn[page]||'';
   data.last=page;save();drawHL();drawList();markMatches();updDone();
